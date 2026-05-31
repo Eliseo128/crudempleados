@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Sistema de gestión de empleados — CRUD completo con FastAPI y SQLModel." />
+    <title>CRUD Empleados — Gestión de Personal</title>
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────── -->
+<header>
+    <div class="header-content">
+        <h1><span class="icon">👥</span> Gestión de Empleados</h1>
+        <p>Sistema CRUD — FastAPI + SQLModel + SQLite</p>
+    </div>
+</header>
+
+<!-- ── Main Container ─────────────────────────────── -->
+<main class="container">
+
+    <!-- Formulario de creación -->
+    <section class="card" aria-label="Agregar nuevo empleado">
+        <div class="card-header">
+            <span>➕</span>
+            <h2>Agregar Nuevo Empleado</h2>
+        </div>
+        <div class="card-body">
+            <form id="form-crear" novalidate>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="nombre">Nombre</label>
+                        <input
+                            type="text"
+                            id="nombre"
+                            name="nombre"
+                            placeholder="Ej. Ana García"
+                            maxlength="100"
+                            required
+                            autocomplete="name"
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="edad">Edad</label>
+                        <input
+                            type="number"
+                            id="edad"
+                            name="edad"
+                            placeholder="18–99"
+                            min="18"
+                            max="99"
+                            required
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label for="correo">Correo electrónico</label>
+                        <input
+                            type="email"
+                            id="correo"
+                            name="correo"
+                            placeholder="ana@empresa.com"
+                            required
+                            autocomplete="email"
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label class="sr-only">Acción</label>
+                        <button type="submit" class="btn btn-success" id="btn-crear">
+                            ✓ Agregar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- Tabla de empleados -->
+    <section class="card" aria-label="Lista de empleados">
+        <div class="card-header">
+            <span>📋</span>
+            <h2>Lista de Empleados</h2>
+            <span id="employee-count">{{ empleados | length }}</span>
+        </div>
+        <div class="card-body" style="padding:0">
+            <div class="table-wrapper">
+                <table id="tabla-empleados" aria-label="Tabla de empleados">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Edad</th>
+                            <th scope="col">Correo</th>
+                            <th scope="col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-empleados">
+                        {% for empleado in empleados %}
+                        <tr id="fila-{{ empleado.id }}">
+                            <td class="td-id">{{ empleado.id }}</td>
+                            <td>{{ empleado.nombre }}</td>
+                            <td>{{ empleado.edad }}</td>
+                            <td class="td-email">{{ empleado.correo }}</td>
+                            <td class="actions-cell">
+                                <button
+                                    class="btn btn-edit btn-sm"
+                                    id="btn-editar-{{ empleado.id }}"
+                                    onclick="abrirModalEdicion({{ empleado.id }}, '{{ empleado.nombre }}', {{ empleado.edad }}, '{{ empleado.correo }}')"
+                                    aria-label="Editar empleado {{ empleado.nombre }}"
+                                >✏️ Editar</button>
+                                <button
+                                    class="btn btn-danger btn-sm"
+                                    id="btn-eliminar-{{ empleado.id }}"
+                                    onclick="eliminarEmpleado({{ empleado.id }})"
+                                    aria-label="Eliminar empleado {{ empleado.nombre }}"
+                                >🗑️ Eliminar</button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr id="fila-vacia">
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <span class="empty-icon">🏢</span>
+                                    <p>No hay empleados registrados. ¡Agrega el primero!</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!-- ── Modal de Edición ────────────────────────────── -->
+<div class="modal-overlay" id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modal-titulo">✏️ Editar Empleado</h3>
+            <button class="modal-close" id="btn-cerrar-modal" aria-label="Cerrar modal">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="edit-id" />
+            <div class="form-group">
+                <label for="edit-nombre">Nombre</label>
+                <input type="text" id="edit-nombre" placeholder="Nombre completo" maxlength="100" />
+            </div>
+            <div class="form-group">
+                <label for="edit-edad">Edad</label>
+                <input type="number" id="edit-edad" placeholder="18–99" min="18" max="99" />
+            </div>
+            <div class="form-group">
+                <label for="edit-correo">Correo electrónico</label>
+                <input type="email" id="edit-correo" placeholder="correo@empresa.com" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" id="btn-cancelar-edicion">Cancelar</button>
+            <button class="btn btn-primary" id="btn-guardar-edicion">💾 Guardar Cambios</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Toast Container ─────────────────────────────── -->
+<div id="toast-container" role="region" aria-live="polite" aria-label="Notificaciones"></div>
+
+<!-- ── JavaScript ──────────────────────────────────── -->
+<script>
+{% raw %}
+'use strict';
+
+// ──────────────────────────────────────────────────────
+// Utilidades: Toast
+// ──────────────────────────────────────────────────────
+
+/**
+ * Muestra una notificación toast temporal.
+ * @param {string} mensaje - Texto a mostrar.
+ * @param {'success'|'error'} tipo - Tipo de notificación.
+ */
+function mostrarToast(mensaje, tipo = 'success') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${tipo}`;
+    toast.innerHTML = `
+        <span class="toast-icon">${tipo === 'success' ? '✅' : '❌'}</span>
+        <span>${mensaje}</span>
+    `;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.classList.add('hide');
+        toast.addEventListener('animationend', () => toast.remove(), { once: true });
+    }, 3500);
+}
+
+// ──────────────────────────────────────────────────────
+// Utilidades: DOM
+// ──────────────────────────────────────────────────────
+
+/** Actualiza el badge del contador de empleados. */
+function actualizarContador() {
+    const filas = document.querySelectorAll('#tbody-empleados tr[id^="fila-"]:not(#fila-vacia)');
+    document.getElementById('employee-count').textContent = filas.length;
+}
+
+/** Muestra u oculta la fila de estado vacío. */
+function gestionarFilaVacia() {
+    const tbody = document.getElementById('tbody-empleados');
+    const filas = tbody.querySelectorAll('tr[id^="fila-"]:not(#fila-vacia)');
+    const filaVacia = document.getElementById('fila-vacia');
+
+    if (filas.length === 0) {
+        if (!filaVacia) {
+            const tr = document.createElement('tr');
+            tr.id = 'fila-vacia';
+            tr.innerHTML = `
+                <td colspan="5">
+                    <div class="empty-state">
+                        <span class="empty-icon">🏢</span>
+                        <p>No hay empleados registrados. ¡Agrega el primero!</p>
+                    </div>
+                </td>`;
+            tbody.appendChild(tr);
+        }
+    } else if (filaVacia) {
+        filaVacia.remove();
+    }
+}
+
+/**
+ * Crea una fila de tabla HTML para un empleado.
+ * @param {Object} emp - Objeto empleado con id, nombre, edad, correo.
+ * @returns {HTMLTableRowElement}
+ */
+function crearFila(emp) {
+    const tr = document.createElement('tr');
+    tr.id = `fila-${emp.id}`;
+    tr.innerHTML = `
+        <td class="td-id">${emp.id}</td>
+        <td>${escapeHtml(emp.nombre)}</td>
+        <td>${emp.edad}</td>
+        <td class="td-email">${escapeHtml(emp.correo)}</td>
+        <td class="actions-cell">
+            <button
+                class="btn btn-edit btn-sm"
+                id="btn-editar-${emp.id}"
+                onclick="abrirModalEdicion(${emp.id}, '${escapeHtml(emp.nombre).replace(/'/g,"\\'")}', ${emp.edad}, '${escapeHtml(emp.correo).replace(/'/g,"\\'")}')"
+                aria-label="Editar empleado ${escapeHtml(emp.nombre)}"
+            >✏️ Editar</button>
+            <button
+                class="btn btn-danger btn-sm"
+                id="btn-eliminar-${emp.id}"
+                onclick="eliminarEmpleado(${emp.id})"
+                aria-label="Eliminar empleado ${escapeHtml(emp.nombre)}"
+            >🗑️ Eliminar</button>
+        </td>`;
+    return tr;
+}
+
+/**
+ * Escapa caracteres HTML especiales para prevenir XSS.
+ * @param {string} str
+ * @returns {string}
+ */
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.appendChild(document.createTextNode(String(str)));
+    return div.innerHTML;
+}
+
+// ──────────────────────────────────────────────────────
+// Crear Empleado
+// ──────────────────────────────────────────────────────
+
+document.getElementById('form-crear').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nombre = document.getElementById('nombre').value.trim();
+    const edad   = parseInt(document.getElementById('edad').value, 10);
+    const correo = document.getElementById('correo').value.trim();
+
+    if (!nombre || isNaN(edad) || !correo) {
+        mostrarToast('Por favor completa todos los campos.', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('btn-crear');
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+
+    try {
+        const res = await fetch('/empleados', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre, edad, correo }),
+        });
+
+        if (res.status === 201) {
+            const emp = await res.json();
+            const tbody = document.getElementById('tbody-empleados');
+            tbody.appendChild(crearFila(emp));
+            gestionarFilaVacia();
+            actualizarContador();
+            document.getElementById('form-crear').reset();
+            mostrarToast(`Empleado "${emp.nombre}" creado correctamente.`);
+        } else {
+            const err = await res.json().catch(() => ({}));
+            if (res.status === 409) {
+                mostrarToast('El correo ya está registrado.', 'error');
+            } else if (res.status === 422) {
+                mostrarToast('Datos inválidos. Verifica nombre, edad (18–99) y correo.', 'error');
+            } else {
+                mostrarToast(err.detail || 'Error al crear empleado.', 'error');
+            }
+        }
+    } catch {
+        mostrarToast('Error de red. Verifica la conexión.', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '✓ Agregar';
+    }
+});
+
+// ──────────────────────────────────────────────────────
+// Eliminar Empleado
+// ──────────────────────────────────────────────────────
+
+/**
+ * Elimina un empleado por su id.
+ * @param {number} id
+ */
+async function eliminarEmpleado(id) {
+    if (!confirm(`¿Eliminar al empleado con ID ${id}? Esta acción no se puede deshacer.`)) return;
+
+    const btn = document.getElementById(`btn-eliminar-${id}`);
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+
+    try {
+        const res = await fetch(`/empleados/${id}`, { method: 'DELETE' });
+
+        if (res.ok) {
+            const fila = document.getElementById(`fila-${id}`);
+            if (fila) fila.remove();
+            gestionarFilaVacia();
+            actualizarContador();
+            mostrarToast('Empleado eliminado correctamente.');
+        } else if (res.status === 404) {
+            mostrarToast('Empleado no encontrado.', 'error');
+        } else {
+            mostrarToast('Error al eliminar empleado.', 'error');
+        }
+    } catch {
+        mostrarToast('Error de red. Verifica la conexión.', 'error');
+        if (btn) { btn.disabled = false; btn.textContent = '🗑️ Eliminar'; }
+    }
+}
+
+// ──────────────────────────────────────────────────────
+// Editar Empleado — Modal
+// ──────────────────────────────────────────────────────
+
+const modalOverlay = document.getElementById('modal-overlay');
+
+/**
+ * Abre el modal de edición pre-poblado con los datos del empleado.
+ * @param {number} id
+ * @param {string} nombre
+ * @param {number} edad
+ * @param {string} correo
+ */
+function abrirModalEdicion(id, nombre, edad, correo) {
+    document.getElementById('edit-id').value     = id;
+    document.getElementById('edit-nombre').value = nombre;
+    document.getElementById('edit-edad').value   = edad;
+    document.getElementById('edit-correo').value = correo;
+    modalOverlay.classList.add('active');
+    document.getElementById('edit-nombre').focus();
+}
+
+function cerrarModal() {
+    modalOverlay.classList.remove('active');
+}
+
+document.getElementById('btn-cerrar-modal').addEventListener('click', cerrarModal);
+document.getElementById('btn-cancelar-edicion').addEventListener('click', cerrarModal);
+modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) cerrarModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
+
+document.getElementById('btn-guardar-edicion').addEventListener('click', async () => {
+    const id     = parseInt(document.getElementById('edit-id').value, 10);
+    const nombre = document.getElementById('edit-nombre').value.trim();
+    const edad   = parseInt(document.getElementById('edit-edad').value, 10);
+    const correo = document.getElementById('edit-correo').value.trim();
+
+    if (!nombre || isNaN(edad) || !correo) {
+        mostrarToast('Por favor completa todos los campos.', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('btn-guardar-edicion');
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+
+    try {
+        const res = await fetch(`/empleados/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre, edad, correo }),
+        });
+
+        if (res.ok) {
+            const emp = await res.json();
+            const fila = document.getElementById(`fila-${id}`);
+            if (fila) {
+                const nuevaFila = crearFila(emp);
+                fila.replaceWith(nuevaFila);
+            }
+            cerrarModal();
+            mostrarToast(`Empleado "${emp.nombre}" actualizado correctamente.`);
+        } else if (res.status === 404) {
+            mostrarToast('Empleado no encontrado.', 'error');
+        } else if (res.status === 409) {
+            mostrarToast('El correo ya está registrado por otro empleado.', 'error');
+        } else if (res.status === 422) {
+            mostrarToast('Datos inválidos. Verifica nombre, edad (18–99) y correo.', 'error');
+        } else {
+            const err = await res.json().catch(() => ({}));
+            mostrarToast(err.detail || 'Error al actualizar empleado.', 'error');
+        }
+    } catch {
+        mostrarToast('Error de red. Verifica la conexión.', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Guardar Cambios';
+    }
+});
+
+// Inicializar contador al cargar la página
+actualizarContador();
+{% endraw %}
+</script>
+
+</body>
+</html>
